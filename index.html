@@ -192,7 +192,10 @@
   .music-btn:hover,.music-btn.playing{border-color:var(--gold);background:rgba(90,10,16,.85)}
   .music-btn span{display:block;animation:spin 4s linear infinite;animation-play-state:paused}
   .music-btn.playing span{animation-play-state:running}
+  .music-btn.loading{opacity:.6}
+  .music-btn.loading span{animation:pulse 1.2s ease-in-out infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{50%{opacity:.25;transform:scale(.85)}}
 
   @media (max-width:600px){
     .wrap{padding-top:92px}
@@ -292,7 +295,7 @@
   </footer>
 </main>
 
-<audio id="bgm" loop preload="none"></audio>
+<audio id="bgm" loop preload="auto"></audio>
 <button class="music-btn" id="musicBtn" type="button" aria-label="播放音乐" title="播放 / 暂停音乐"><span>♪</span></button>
 
 <script>
@@ -384,13 +387,16 @@ if (!reduce){
 /* 背景音乐：打开页面即尝试播放，被浏览器拦截时首次轻点/按键自动接上 */
 const AUDIO_SRC = 'gongxifacai.mp3';   // 换成你自己的音频文件或合法授权链接
 const bgm = $('bgm'), musicBtn = $('musicBtn');
-let musicReady = false;
+// 打开页面就挂上音源，让浏览器提前缓冲，首次交互时几乎可以立刻出声
+bgm.src = AUDIO_SRC; bgm.volume = .7;
 function syncMusicBtn(){
+  const loading = bgm.readyState < 3;
   musicBtn.classList.toggle('playing', !bgm.paused);
+  musicBtn.classList.toggle('loading', loading);
   musicBtn.setAttribute('aria-label', bgm.paused ? '播放音乐' : '暂停音乐');
+  musicBtn.title = loading ? '音乐载入中…' : '播放 / 暂停音乐';
 }
 function tryPlay(){
-  if (!musicReady){ bgm.src = AUDIO_SRC; bgm.volume = .7; musicReady = true; }
   return bgm.play().then(syncMusicBtn).catch(()=>{ syncMusicBtn(); throw 0; });
 }
 function armFirstInteraction(){
@@ -406,8 +412,8 @@ musicBtn.addEventListener('click', e => {
   if (!musicReady || bgm.paused) tryPlay().catch(()=>{});
   else { bgm.pause(); syncMusicBtn(); }
 });
-bgm.addEventListener('pause', syncMusicBtn);
-bgm.addEventListener('play', syncMusicBtn);
+['pause','play','waiting','canplay','canplaythrough','loadstart','progress','error'].forEach(t=>bgm.addEventListener(t, syncMusicBtn));
+syncMusicBtn();
 tryPlay().then(()=>{ if (bgm.paused) armFirstInteraction(); }).catch(armFirstInteraction);
 
 /* 首屏 */
