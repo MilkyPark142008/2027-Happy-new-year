@@ -179,6 +179,21 @@
   .cloud-band svg,.harvest svg{display:block;width:100%;height:auto}
   .harvest{width:min(300px,70vw);margin:46px auto 0;opacity:.5}
 
+  /* 背景音乐开关 */
+  .music-btn{
+    position:fixed;right:22px;bottom:22px;z-index:20;
+    width:46px;height:46px;padding:0;border-radius:50%;
+    border:1px solid rgba(243,211,139,.55);
+    background:rgba(60,6,9,.72);color:var(--gold-bright);
+    font-size:21px;letter-spacing:0;line-height:1;
+    display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25);
+    backdrop-filter:blur(3px)
+  }
+  .music-btn:hover,.music-btn.playing{border-color:var(--gold);background:rgba(90,10,16,.85)}
+  .music-btn span{display:block;animation:spin 4s linear infinite;animation-play-state:paused}
+  .music-btn.playing span{animation-play-state:running}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
   @media (max-width:600px){
     .wrap{padding-top:92px}
     /* 移动端不删减任何装饰，仅让竖联贴边、避开中央纹样 */
@@ -277,6 +292,9 @@
   </footer>
 </main>
 
+<audio id="bgm" loop preload="none"></audio>
+<button class="music-btn" id="musicBtn" type="button" aria-label="播放音乐" title="播放 / 暂停音乐"><span>♪</span></button>
+
 <script>
 /* ===== 可自定义配置 ===== */
 const WISHES = [
@@ -362,6 +380,35 @@ addEventListener('pointerdown', e => {
 if (!reduce){
   setInterval(()=> burst(innerWidth*(0.15+Math.random()*0.7), innerHeight*(0.12+Math.random()*0.35), 34), 3800);
 }
+
+/* 背景音乐：打开页面即尝试播放，被浏览器拦截时首次轻点/按键自动接上 */
+const AUDIO_SRC = 'gongxifacai.mp3';   // 换成你自己的音频文件或合法授权链接
+const bgm = $('bgm'), musicBtn = $('musicBtn');
+let musicReady = false;
+function syncMusicBtn(){
+  musicBtn.classList.toggle('playing', !bgm.paused);
+  musicBtn.setAttribute('aria-label', bgm.paused ? '播放音乐' : '暂停音乐');
+}
+function tryPlay(){
+  if (!musicReady){ bgm.src = AUDIO_SRC; bgm.volume = .7; musicReady = true; }
+  return bgm.play().then(syncMusicBtn).catch(()=>{ syncMusicBtn(); throw 0; });
+}
+function armFirstInteraction(){
+  const onFirst = e => {
+    if (e.target.closest('#musicBtn')) return;   // 交给按钮自己处理
+    ['pointerdown','keydown','touchstart'].forEach(t=>removeEventListener(t, onFirst, true));
+    tryPlay().catch(()=>{});
+  };
+  ['pointerdown','keydown','touchstart'].forEach(t=>addEventListener(t, onFirst, true));
+}
+musicBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  if (!musicReady || bgm.paused) tryPlay().catch(()=>{});
+  else { bgm.pause(); syncMusicBtn(); }
+});
+bgm.addEventListener('pause', syncMusicBtn);
+bgm.addEventListener('play', syncMusicBtn);
+tryPlay().then(()=>{ if (bgm.paused) armFirstInteraction(); }).catch(armFirstInteraction);
 
 /* 首屏 */
 draw();
